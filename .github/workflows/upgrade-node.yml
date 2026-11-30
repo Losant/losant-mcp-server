@@ -31,11 +31,11 @@ jobs:
           COUNT=$(gh pr list \
             --repo "${{ github.repository }}" \
             --state open \
-            --search "chore: upgrade Node in:title" \
+            --search "chore automatic upgrades: in:title" \
             --json number \
             --jq 'length')
           if [ "$COUNT" != "0" ]; then
-            echo "PR already open matching 'chore: upgrade Node' — skipping"
+            echo "PR already open matching 'chore automatic upgrades:' — skipping"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -52,29 +52,24 @@ jobs:
       current_pnpm: ${{ steps.upgrade.outputs.current_pnpm }}
       new_node_version: ${{ steps.upgrade.outputs.new_node_version }}
       new_pnpm: ${{ steps.upgrade.outputs.new_pnpm }}
-      notes: ${{ steps.upgrade.outputs.notes }}
       has_changes: ${{ steps.upgrade.outputs.has_changes }}
+      notes: ${{ steps.upgrade.outputs.notes }}
 
     steps:
-      # tag v6.0.2
+      # tag v4.0.0
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
 
-      # tag v5.0.0
+      # tag v3.0.1
       - name: Setup pnpm
-        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+        uses: pnpm/setup@42a113bce9c1b3720b722218fffa75cda50175ca
         with:
           install: false
-
-      # tag v6.3.0
-      - name: Setup Node
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
-        with:
           node-version-file: '.node-version'
-          cache: 'pnpm'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
       - name: Resolve Node major version
         id: major
         env:
@@ -82,6 +77,7 @@ jobs:
         run: |
           NODE_MAJOR="${NODE_MAJOR_INPUT:-$(cut -d. -f1 .node-version)}"
           echo "node_major=${NODE_MAJOR#v}" >> "$GITHUB_OUTPUT"
+
       - name: Run Node upgrade
         id: upgrade
         uses: Losant/losant-vex-tools/auto-upgrade-node@main
@@ -95,7 +91,7 @@ jobs:
       - name: Upload upgrade diff
         if: steps.upgrade.outputs.has_changes != 'false'
         # tag v4.6.2
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: upgrade-patch
           path: upgrade.patch
@@ -156,10 +152,15 @@ jobs:
           NEW_PNPM: ${{ needs.upgrade.outputs.new_pnpm }}
           NOTES: ${{ needs.upgrade.outputs.notes }}
         run: |
-          TITLE="chore: upgrade Node to $LATEST_NODE"
-          if [ -n "$NEW_PNPM" ]; then
-            TITLE="$TITLE and pnpm to $NEW_PNPM"
+          UPGRADED=""
+          if [ -n "$LATEST_NODE" ]; then
+            UPGRADED="node"
           fi
+          if [ -n "$NEW_PNPM" ]; then
+            UPGRADED="${UPGRADED:+$UPGRADED, }pnpm"
+          fi
+          UPGRADED="${UPGRADED:+$UPGRADED, }dependencies"
+          TITLE="chore automatic upgrades: $UPGRADED"
 
           # GitHub caps issue/PR bodies at 65536 characters; NOTES can carry
           # raw failure output (build logs, etc.) that's unbounded in size.
