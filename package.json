@@ -20,7 +20,7 @@
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "license": "MIT",
   "author": "Losant <hello@losant.com>",
   "type": "module",
@@ -48,7 +48,7 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "convict": "^6.2.5",
     "debug": "^4.4.3",
-    "eventsource": "^5.1.6",
+    "eventsource": "^5.1.7",
     "jsonwebtoken": "^9.0.3",
     "losant-rest": "Losant/losant-rest-js#v4.4.0",
     "memoizee": "^0.4.17",
