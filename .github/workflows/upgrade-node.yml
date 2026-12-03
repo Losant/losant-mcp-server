@@ -13,6 +13,18 @@ on:
         description: 'Node major version to check for upgrades'
         required: false
         default: '26'
+      pnpm_major_version:
+        description: 'Pnpm major version to check for upgrades'
+        required: false
+        default: '12'
+      pnpm_release_version:
+        description: 'Pnpm release version latest (default) or next'
+        required: false
+        default: 'latest'
+      upgrade_to_latest:
+        description: 'Upgrades ALL packages to the latest version despite the package.json'
+        required: false
+        default: false
 
 jobs:
   check:
@@ -46,7 +58,7 @@ jobs:
     if: needs.check.outputs.skip == 'false'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     outputs:
       current_node: ${{ steps.upgrade.outputs.current_node }}
       current_pnpm: ${{ steps.upgrade.outputs.current_pnpm }}
@@ -54,6 +66,7 @@ jobs:
       new_pnpm: ${{ steps.upgrade.outputs.new_pnpm }}
       has_changes: ${{ steps.upgrade.outputs.has_changes }}
       notes: ${{ steps.upgrade.outputs.notes }}
+      title: ${{ steps.commit.outputs.title }}
 
     steps:
       # tag v4.0.0
@@ -74,75 +87,63 @@ jobs:
         id: major
         env:
           NODE_MAJOR_INPUT: ${{ inputs.node_major_version }}
+          PNPM_MAJOR_INPUT: ${{ inputs.pnpm_major_version }}
         run: |
           NODE_MAJOR="${NODE_MAJOR_INPUT:-$(cut -d. -f1 .node-version)}"
           echo "node_major=${NODE_MAJOR#v}" >> "$GITHUB_OUTPUT"
+
+          PNPM_VERSION="$(node -p "require('./package.json').packageManager" | cut -d@ -f2)"
+          PNPM_MAJOR="${PNPM_MAJOR_INPUT:-$(cut -d. -f1 <<< "$PNPM_VERSION")}"
+          echo "pnpm_major=${PNPM_MAJOR#v}" >> "$GITHUB_OUTPUT"
 
       - name: Run Node upgrade
         id: upgrade
         uses: Losant/losant-vex-tools/auto-upgrade-node@main
         with:
           node_major_version: ${{ steps.major.outputs.node_major }}
-
-      - name: Save upgrade diff
+          pnpm_major_version: ${{ steps.major.outputs.pnpm_major }}
+          pnpm_release_channel: ${{ inputs.pnpm_release_version || 'latest' }}
+          upgrade_to_latest: ${{ inputs.upgrade_to_latest }}
+      
+      - name: Checkout upgrade branch
         if: steps.upgrade.outputs.has_changes != 'false'
-        run: git diff > upgrade.patch
+        run: |
+          git push origin --delete "automatic-upgrades" || true
+          git checkout -b "automatic-upgrades"
 
-      - name: Upload upgrade diff
+      - name: Commit and push
+        id: commit
         if: steps.upgrade.outputs.has_changes != 'false'
-        # tag v4.6.2
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: upgrade-patch
-          path: upgrade.patch
-          retention-days: 1
+        env:
+          LATEST_NODE: ${{ steps.upgrade.outputs.new_node_version }}
+          NEW_PNPM: ${{ steps.upgrade.outputs.new_pnpm }}
+        run: |
+          UPGRADED=""
+          if [ -n "$LATEST_NODE" ]; then
+            UPGRADED="node"
+          fi
+          if [ -n "$NEW_PNPM" ]; then
+            UPGRADED="${UPGRADED:+$UPGRADED, }pnpm"
+          fi
+          UPGRADED="${UPGRADED:+$UPGRADED, }dependencies"
+          TITLE="chore automatic upgrades: $UPGRADED"
+
+          git config user.email "automation@losant.com"
+          git config user.name "Losant Automation"
+          git add .
+          git commit -n -m "$TITLE"
+          git push -u origin "automatic-upgrades"
+
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
 
   open-pr:
     needs: upgrade
     if: needs.upgrade.outputs.has_changes != 'false'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
       pull-requests: write
 
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-
-      - name: Download upgrade diff
-        # tag v4.3.0
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: upgrade-patch
-
-      - name: Apply upgrade diff
-        run: |
-          git apply upgrade.patch
-          rm upgrade.patch
-
-      - name: Configure git
-        run: |
-          git config user.email "automation@losant.com"
-          git config user.name "Losant Automation"
-
-      - name: Delete stale remote branch if present
-        run: git push origin --delete "upgrade-node-to-${{ needs.upgrade.outputs.new_node_version }}" || true
-
-      - name: Create upgrade branch
-        run: git checkout -b "upgrade-node-to-${{ needs.upgrade.outputs.new_node_version }}"
-
-      - name: Commit and push
-        env:
-          LATEST_NODE: ${{ needs.upgrade.outputs.new_node_version }}
-          NEW_PNPM: ${{ needs.upgrade.outputs.new_pnpm }}
-        run: |
-          SUBJECT="chore: upgrade Node to $LATEST_NODE"
-          if [ -n "$NEW_PNPM" ]; then
-            SUBJECT="$SUBJECT and pnpm to $NEW_PNPM"
-          fi
-          git add .
-          git commit -n -m "$SUBJECT"
-          git push -u origin "upgrade-node-to-${{ needs.upgrade.outputs.new_node_version }}"
-
       - name: Open pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -199,4 +200,5 @@ jobs:
             --title "$TITLE" \
             --body "$BODY" \
             --base develop \
+            --header "automatic-upgrades"
             --assignee eeerin
