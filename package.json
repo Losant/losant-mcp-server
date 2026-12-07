@@ -50,7 +50,7 @@
     "debug": "^4.4.3",
     "eventsource": "^5.1.7",
     "jsonwebtoken": "^9.0.3",
-    "losant-rest": "Losant/losant-rest-js#v4.4.0",
+    "losant-rest": "Losant/losant-rest-js#v4.4.1",
     "memoizee": "^0.4.17",
     "omnibelt": "^4.1.0",
     "rollbar": "^4.2.1",
