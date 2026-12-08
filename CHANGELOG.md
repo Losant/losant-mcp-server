@@ -5,6 +5,15 @@ All notable changes to the Losant MCP Server will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-15
+
+### Changed
+- Upgraded Node.js runtime to 26.14.0 and pnpm to 12.26.0, and updated other dependencies (including a major upgrade to `rollbar`)
+- Docker image now installs pnpm via `get-pnpm` instead of `corepack` (no longer bundled with Node) and pins the Alpine base image to 3.24
+
+### Fixed
+- Data table authoring guide no longer falsely states that a data table's columns can be updated after creation
+
 ## [1.3.0] - 2026-11-03
 
 ### Added

@@ -460,5 +460,5 @@ See [README.Docker.md](README.Docker.md) for details.
 
 ---
 
-**Last Updated:** 2026-10-27
-**Version:** 1.3.0
+**Last Updated:** 2026-12-15
+**Version:** 1.3.1
