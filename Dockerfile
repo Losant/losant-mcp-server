@@ -1,5 +1,5 @@
 # Build stage
-FROM node:26.14.0-alpine3.24 AS base
+FROM node:26.15.0-alpine3.24 AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PATH"
@@ -16,7 +16,7 @@ RUN npx get-pnpm
 RUN pnpm deploy --prod --frozen-lockfile /deploy
 
 # Production stage
-FROM node:26.14.0-alpine3.24
+FROM node:26.15.0-alpine3.24
 
 LABEL org.opencontainers.image.title="Losant MCP Server" \
       org.opencontainers.image.description="Losant MCP Server for handling device communication and integration with Losant platform" \
